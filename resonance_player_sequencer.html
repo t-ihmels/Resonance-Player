@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resonance Player Sequencer</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0e1626;
+      --panel-2: #152036;
+      --panel-3: #1c2a46;
+      --border: #1e2d4a;
+      --border-hi: #2e436b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #eab308;
+      --gold-bright: #facc15;
+      --gold-text: #090d16;
+      --gold-soft: rgba(234, 179, 8, 0.16);
+      --green: #16a34a;
+      --green-bright: #22c55e;
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.18);
+      --rest-bg: #111a2c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+    .top-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 4px;
+    }
+    .eyebrow {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.02em;
+      margin-bottom: 2px;
+    }
+    .main-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .step-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      margin-top: 4px;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    label {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    button, select, input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      transition: border-color 0.12s ease, background 0.12s ease, transform 0.06s ease;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: var(--panel-3);
+    }
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.btn-gold {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: var(--gold-text);
+      font-weight: 700;
+    }
+    button.btn-gold:hover:not(:disabled) {
+      background: var(--gold-bright);
+      border-color: var(--gold-bright);
+    }
+    button.preset-btn.active-preset {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: var(--gold-text);
+      font-weight: 700;
+    }
+    button.btn-green-toggle {
+      background: var(--green);
+      border-color: var(--green-bright);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    button.btn-green-toggle.is-off {
+      background: var(--panel-2);
+      border-color: var(--border-hi);
+      color: var(--muted);
+    }
+    button.danger:hover:not(:disabled) {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: #fca5a5;
+    }
+    input[type="number"] {
+      width: 64px;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="file"] {
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+    .timeline-wrap {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      overflow-y: hidden;
+      height: 106px;
+    }
+    .timeline-wrap::-webkit-scrollbar { height: 8px; }
+    .timeline-wrap::-webkit-scrollbar-track { background: var(--bg); border-radius: 4px; }
+    .timeline-wrap::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+    .timeline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 84px;
+      position: relative;
+    }
+    .step {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 80px;
+      min-width: 54px;
+      padding: 6px 7px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      background: var(--panel-2);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.06s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+    .step:hover {
+      border-color: var(--gold);
+    }
+    .step.is-rest {
+      background: var(--rest-bg);
+      border-style: dashed;
+      color: var(--muted);
+    }
+    .step.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold);
+    }
+    .step.playing {
+      background: rgba(234, 179, 8, 0.24);
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(234, 179, 8, 0.35);
+      transform: translateY(-2px);
+    }
+    .step-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      color: var(--muted);
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .step-pitch {
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .step-dur {
+      font-size: 10px;
+      color: var(--muted);
+      text-align: center;
+      white-space: nowrap;
+    }
+    .export-box {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+    .export-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .export-line button {
+      min-width: 176px;
+      text-align: center;
+      background: var(--panel-2);
+    }
+    .export-code {
+      flex: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      white-space: nowrap;
+      overflow-x: auto;
+      color: #cbd5e1;
+    }
+    .status {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .step-popover {
+      position: fixed;
+      z-index: 60;
+      background: var(--panel);
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      padding: 9px 11px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.7);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 230px;
+    }
+    .step-popover.open {
+      display: flex;
+    }
+    .popover-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+    .popover-header strong {
+      color: var(--text);
+      font-size: 12px;
+    }
+    .popover-close {
+      padding: 1px 6px;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+    .popover-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .popover-row label {
+      min-width: 58px;
+    }
+    .popover-row select,
+    .popover-row input[type="number"] {
+      flex: 1;
+      min-width: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-header">
+      <div>
+        <h1 class="main-title">Resonance Player Sequencer</h1>
+      </div>
+      <span id="statusText" class="step-pill">Step 1 / 48</span>
+    </div>
+
+    <!-- Top Transport & Tempo Controls -->
+    <div class="bar">
+      <div class="group">
+        <button id="playStartBtn" class="btn-gold" title="Play from step 1">▶ Play (Start)</button>
+        <button id="playBtn" title="Play from selected step">▶ Play (Selected)</button>
+        <button id="stopBtn">■ Stop</button>
+      </div>
+      <div class="divider"></div>
+      <div class="group">
+        <label for="bpmInput">BPM</label>
+        <input id="bpmInput" type="number" min="20" max="400" step="1" value="100" />
+      </div>
+      <div class="group">
+        <label for="scaleInput">Scale</label>
+        <input id="scaleInput" type="number" min="0.1" max="10" step="0.1" value="1" />
+      </div>
+      <div class="group">
+        <label for="axisSelect">Axis</label>
+        <select id="axisSelect">
+          <option value="X" selected>X</option>
+          <option value="Y">Y</option>
+          <option value="XY">XY (Unison)</option>
+        </select>
+      </div>
+      <div class="divider"></div>
+      <div class="group">
+        <label>Capo</label>
+        <button id="capoDownBtn" title="Shift all non-rest note pitches down 1 semitone">-1</button>
+        <button id="capoUpBtn" title="Shift all non-rest note pitches up 1 semitone">+1</button>
+      </div>
+      <div class="divider"></div>
+      <div class="group">
+        <label for="waveSelect">Wave</label>
+        <select id="waveSelect">
+          <option value="square" selected>Square</option>
+          <option value="triangle">Triangle</option>
+          <option value="sine">Sine</option>
+        </select>
+      </div>
+      <button id="legatoBtn" class="btn-green-toggle">Legato: ON</button>
+    </div>
+
+    <!-- Step Inspector, Presets & JSON Save/Load -->
+    <div class="bar">
+      <div class="group">
+        <label for="pitchSelect">Pitch</label>
+        <select id="pitchSelect"></select>
+      </div>
+      <div class="group">
+        <label for="durSelect">Duration</label>
+        <select id="durSelect">
+          <option value="1/16th">1/16th (0.25b)</option>
+          <option value="e">e (0.5b)</option>
+          <option value="3/4">3/4 (0.75b)</option>
+          <option value="q">q (1.0b)</option>
+          <option value="dq">dq (1.5b)</option>
+          <option value="h">h (2.0b)</option>
+          <option value="ms">ms (custom)</option>
+        </select>
+      </div>
+      <div class="group" id="msGroup" style="display:none;">
+        <label for="msInput">ms</label>
+        <input id="msInput" type="number" min="5" max="10000" step="5" value="100" />
+      </div>
+      <div class="group">
+        <button id="addStepBtn" class="btn-gold">+ Add Step</button>
+        <button id="removeStepBtn">Remove</button>
+        <button id="clearAllBtn" class="danger" title="Delete all steps">Clear All</button>
+      </div>
+      <div class="divider"></div>
+      <div class="group">
+        <button id="presetPassacagliaBtn" class="preset-btn active-preset">Passacaglia</button>
+        <button id="presetLaundryBtn" class="preset-btn">Laundry's Done</button>
+        <button id="presetTreasureBtn" class="preset-btn">Precious Treasure</button>
+        <button id="presetArpBtn" class="preset-btn">Gm Arpeggio</button>
+      </div>
+      <div class="divider"></div>
+      <div class="group">
+        <button id="saveJsonBtn" title="Download pattern and settings as JSON">Save JSON</button>
+        <button id="loadJsonBtn" title="Load pattern and settings from JSON">Load JSON</button>
+        <input id="jsonFileInput" type="file" accept=".json,application/json" style="display:none;" />
+      </div>
+    </div>
+
+    <!-- MIDI Import Bar -->
+    <div class="bar" id="midiBar">
+      <div class="group">
+        <label for="midiFileInput">MIDI (.mid)</label>
+        <input id="midiFileInput" type="file" accept=".mid,.midi" style="max-width:190px;" />
+      </div>
+      <div class="group">
+        <label for="midiTrackSelect">Source</label>
+        <select id="midiTrackSelect" disabled>
+          <option value="smart">Auto Melody (Smart Lead)</option>
+          <option value="top">Auto Melody (Highest Note)</option>
+        </select>
+      </div>
+      <div class="group">
+        <label for="midiFoldLowSelect">Fold Range</label>
+        <select id="midiFoldLowSelect" title="Lowest target pitch for octave folding"></select>
+        <span style="color:var(--muted);">to</span>
+        <select id="midiFoldHighSelect" title="Highest target pitch for octave folding"></select>
+      </div>
+      <div class="group">
+        <label for="midiQuantSelect">Grid</label>
+        <select id="midiQuantSelect">
+          <option value="1/16th" selected>1/16th</option>
+          <option value="e">1/8th (e)</option>
+          <option value="q">1/4 (q)</option>
+        </select>
+      </div>
+      <button id="applyMidiBtn" disabled>Import MIDI</button>
+      <span id="midiInfoText" class="status">No MIDI loaded</span>
+    </div>
+
+    <!-- Pop-open Step Selector anchored to clicked step -->
+    <div id="stepPopover" class="step-popover" role="dialog" aria-label="Edit Step">
+      <div class="popover-header">
+        <strong id="popTitle">Step #1</strong>
+        <button type="button" id="popCloseBtn" class="popover-close" title="Close (Esc)">✕</button>
+      </div>
+      <div class="popover-row">
+        <label for="popPitchSelect">Pitch</label>
+        <select id="popPitchSelect"></select>
+      </div>
+      <div class="popover-row">
+        <label for="popDurSelect">Duration</label>
+        <select id="popDurSelect">
+          <option value="1/16th">1/16th (0.25b)</option>
+          <option value="e">e (0.5b)</option>
+          <option value="3/4">3/4 (0.75b)</option>
+          <option value="q">q (1.0b)</option>
+          <option value="dq">dq (1.5b)</option>
+          <option value="h">h (2.0b)</option>
+          <option value="ms">ms (custom)</option>
+        </select>
+      </div>
+      <div class="popover-row" id="popMsRow" style="display:none;">
+        <label for="popMsInput">ms</label>
+        <input id="popMsInput" type="number" min="5" max="10000" step="5" value="100" />
+      </div>
+    </div>
+
+    <!-- Compact Horizontal Step Timeline -->
+    <div class="timeline-wrap" id="timelineWrap">
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+    <!-- Export Bar -->
+    <div class="export-box">
+      <div class="export-line">
+        <button id="copySeqBtn">Copy SEQ=...</button>
+        <div id="seqExport" class="export-code"></div>
+      </div>
+      <div class="export-line">
+        <button id="copyCmdBtn">Copy PLAY_RESONANCE_SEQ</button>
+        <div id="cmdExport" class="export-code"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NOTE_NAMES = [
+      "C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"
+    ];
+
+    const ALL_PITCHES = (() => {
+      const list = [];
+      for (let oct = 1; oct <= 5; oct++) {
+        for (let i = 0; i < NOTE_NAMES.length; i++) {
+          const name = NOTE_NAMES[i] + oct;
+          if (oct === 1 && i < 7) continue;
+          if (oct === 5 && i > 7) continue;
+          list.push(name);
+        }
+      }
+      list.push("R");
+      return list;
+    })();
+
+    const NOTE_ONLY_PITCHES = ALL_PITCHES.filter(p => p !== "R");
+
+    const PRESET_PASSACAGLIA = [
+      { pitch: "As3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "D3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "As3", dur: "e", ms: 250 },
+      { pitch: "D4", dur: "e", ms: 250 },
+      { pitch: "C4", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "C4", dur: "e", ms: 250 },
+      { pitch: "Ds4", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "F3", dur: "e", ms: 250 },
+      { pitch: "C3", dur: "e", ms: 250 },
+      { pitch: "F3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "C4", dur: "e", ms: 250 },
+      { pitch: "As3", dur: "e", ms: 250 },
+      { pitch: "F3", dur: "e", ms: 250 },
+      { pitch: "D3", dur: "e", ms: 250 },
+      { pitch: "F3", dur: "e", ms: 250 },
+      { pitch: "As3", dur: "e", ms: 250 },
+      { pitch: "D4", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "e", ms: 250 },
+      { pitch: "As2", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "As3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "e", ms: 250 },
+      { pitch: "C3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "C4", dur: "e", ms: 250 },
+      { pitch: "Fs3", dur: "e", ms: 250 },
+      { pitch: "D3", dur: "e", ms: 250 },
+      { pitch: "A2", dur: "e", ms: 250 },
+      { pitch: "D3", dur: "e", ms: 250 },
+      { pitch: "Fs3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "e", ms: 250 },
+      { pitch: "D3", dur: "e", ms: 250 },
+      { pitch: "As2", dur: "e", ms: 250 },
+      { pitch: "D3", dur: "e", ms: 250 },
+      { pitch: "G3", dur: "q", ms: 250 }
+    ];
+
+    const PRESET_LAUNDRYS_DONE = [
+      { pitch: "E3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "Cs3", dur: "q", ms: 250 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "E3", dur: "h", ms: 250 },
+      { pitch: "B3", dur: "1/16th", ms: 125 },
+      { pitch: "A3", dur: "1/16th", ms: 125 },
+      { pitch: "Gs3", dur: "1/16th", ms: 125 },
+      { pitch: "Fs3", dur: "1/16th", ms: 125 },
+      { pitch: "E3", dur: "q", ms: 250 },
+      { pitch: "R", dur: "e", ms: 250 },
+      { pitch: "E3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "Cs3", dur: "q", ms: 250 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "E3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "Gs3", dur: "e", ms: 250 },
+      { pitch: "Fs3", dur: "1/16th", ms: 125 },
+      { pitch: "Gs3", dur: "1/16th", ms: 125 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "e", ms: 250 },
+      { pitch: "E3", dur: "q", ms: 250 },
+      { pitch: "R", dur: "e", ms: 250 },
+      { pitch: "E3", dur: "e", ms: 250 },
+      { pitch: "Gs3", dur: "q", ms: 250 },
+      { pitch: "A3", dur: "1/16th", ms: 125 },
+      { pitch: "Gs3", dur: "1/16th", ms: 125 },
+      { pitch: "Fs3", dur: "1/16th", ms: 125 },
+      { pitch: "Gs3", dur: "1/16th", ms: 125 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "E3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "Gs3", dur: "ms", ms: 750 },
+      { pitch: "D3", dur: "1/16th", ms: 125 },
+      { pitch: "B3", dur: "1/16th", ms: 125 },
+      { pitch: "Gs3", dur: "1/16th", ms: 125 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "R", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "Fs3", dur: "dq", ms: 250 },
+      { pitch: "A3", dur: "dq", ms: 250 },
+      { pitch: "E3", dur: "h", ms: 250 },
+      { pitch: "B3", dur: "e", ms: 250 },
+      { pitch: "Gs3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "R", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "e", ms: 250 },
+      { pitch: "Gs3", dur: "1/16th", ms: 125 },
+      { pitch: "Fs3", dur: "q", ms: 250 },
+      { pitch: "A3", dur: "1/16th", ms: 125 },
+      { pitch: "Gs3", dur: "1/16th", ms: 125 },
+      { pitch: "B3", dur: "1/16th", ms: 125 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "E3", dur: "h", ms: 250 },
+      { pitch: "B3", dur: "e", ms: 250 },
+      { pitch: "Gs3", dur: "e", ms: 250 },
+      { pitch: "A3", dur: "q", ms: 250 },
+      { pitch: "R", dur: "q", ms: 250 },
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "E3", dur: "1/16th", ms: 125 },
+      { pitch: "B3", dur: "1/16th", ms: 125 },
+      { pitch: "Cs3", dur: "1/16th", ms: 125 },
+      { pitch: "A3", dur: "1/16th", ms: 125 },
+      { pitch: "Fs3", dur: "e", ms: 250 }
+    ];
+
+    const PRESET_PRECIOUS_TREASURE = [
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "C3", dur: "e", ms: 250 },
+      { pitch: "Cs3", dur: "q", ms: 250 },
+      { pitch: "Gs2", dur: "q", ms: 250 },
+      { pitch: "Fs2", dur: "q", ms: 250 },
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "q", ms: 250 },
+      { pitch: "F3", dur: "h", ms: 250 },
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "C3", dur: "e", ms: 250 },
+      { pitch: "Cs3", dur: "q", ms: 250 },
+      { pitch: "Gs2", dur: "q", ms: 250 },
+      { pitch: "Fs2", dur: "q", ms: 250 },
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "q", ms: 250 },
+      { pitch: "F3", dur: "e", ms: 250 },
+      { pitch: "Cs3", dur: "h", ms: 250 },
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "C3", dur: "e", ms: 250 },
+      { pitch: "Cs3", dur: "q", ms: 250 },
+      { pitch: "Gs2", dur: "q", ms: 250 },
+      { pitch: "Fs2", dur: "q", ms: 250 },
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "q", ms: 250 },
+      { pitch: "F3", dur: "dq", ms: 250 },
+      { pitch: "Cs3", dur: "e", ms: 250 },
+      { pitch: "Ds3", dur: "e", ms: 250 },
+      { pitch: "Cs3", dur: "q", ms: 250 },
+      { pitch: "Gs2", dur: "q", ms: 250 },
+      { pitch: "Fs2", dur: "e", ms: 250 },
+      { pitch: "F2", dur: "q", ms: 250 },
+      { pitch: "Ds2", dur: "q", ms: 250 },
+      { pitch: "Cs2", dur: "e", ms: 250 },
+      { pitch: "Cs2", dur: "dq", ms: 250 }
+    ];
+
+    const PRESET_GM_ARPEGGIO = [
+      { pitch: "G1", dur: "1/16th", ms: 125 },
+      { pitch: "D2", dur: "1/16th", ms: 125 },
+      { pitch: "G2", dur: "1/16th", ms: 125 },
+      { pitch: "As2", dur: "1/16th", ms: 125 },
+      { pitch: "D3", dur: "1/16th", ms: 125 },
+      { pitch: "As2", dur: "1/16th", ms: 125 },
+      { pitch: "G2", dur: "1/16th", ms: 125 },
+      { pitch: "D2", dur: "1/16th", ms: 125 },
+      { pitch: "C2", dur: "1/16th", ms: 125 },
+      { pitch: "G2", dur: "1/16th", ms: 125 },
+      { pitch: "C3", dur: "1/16th", ms: 125 },
+      { pitch: "Ds3", dur: "1/16th", ms: 125 },
+      { pitch: "G3", dur: "1/16th", ms: 125 },
+      { pitch: "Ds3", dur: "1/16th", ms: 125 },
+      { pitch: "C3", dur: "1/16th", ms: 125 },
+      { pitch: "G2", dur: "1/16th", ms: 125 },
+      { pitch: "D2", dur: "1/16th", ms: 125 },
+      { pitch: "A2", dur: "1/16th", ms: 125 },
+      { pitch: "D3", dur: "1/16th", ms: 125 },
+      { pitch: "Fs3", dur: "1/16th", ms: 125 },
+      { pitch: "A3", dur: "1/16th", ms: 125 },
+      { pitch: "Fs3", dur: "1/16th", ms: 125 },
+      { pitch: "D3", dur: "1/16th", ms: 125 },
+      { pitch: "A2", dur: "1/16th", ms: 125 },
+      { pitch: "G2", dur: "q", ms: 250 }
+    ];
+
+    const state = {
+      steps: PRESET_PASSACAGLIA.map(s => ({ ...s })),
+      activePreset: "passacaglia",
+      selectedIndex: 0,
+      playingIndex: null,
+      isPlaying: false,
+      bpm: 100,
+      scale: 1,
+      axis: "X",
+      waveform: "square",
+      legato: true,
+      foldLow: "G1",
+      foldHigh: "G4"
+    };
+
+    let audioCtx = null;
+    let playTimer = null;
+    let voiceOsc = null;
+    let voiceGain = null;
+    let playbackToken = 0;
+    let parsedMidi = null;
+
+    function pitchToMidi(token) {
+      if (!token || token === "R") return null;
+      const m = token.match(/^([A-G]s?)(-?\d+)$/);
+      if (!m) return null;
+      const idx = NOTE_NAMES.indexOf(m[1]);
+      if (idx < 0) return null;
+      const oct = parseInt(m[2], 10);
+      return (oct + 1) * 12 + idx;
+    }
+
+    function midiToPitchInRange(midi, lowToken, highToken) {
+      if (midi == null) return "R";
+      const lowMidi = pitchToMidi(lowToken) ?? 31;
+      const highMidi = Math.max(lowMidi + 11, pitchToMidi(highToken) ?? 67);
+      let folded = midi;
+      while (folded < lowMidi) folded += 12;
+      while (folded > highMidi) folded -= 12;
+      while (folded < 31) folded += 12;
+      while (folded > 79) folded -= 12;
+      const oct = Math.floor(folded / 12) - 1;
+      const idx = ((folded % 12) + 12) % 12;
+      return NOTE_NAMES[idx] + oct;
+    }
+
+    function midiToPitch(midi) {
+      if (midi == null) return "R";
+      const clamped = Math.max(31, Math.min(79, midi));
+      const oct = Math.floor(clamped / 12) - 1;
+      const idx = ((clamped % 12) + 12) % 12;
+      return NOTE_NAMES[idx] + oct;
+    }
+
+    function pitchToFreq(token) {
+      const midi = pitchToMidi(token);
+      if (midi == null) return null;
+      return 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
+    }
+
+    function stepDurationMs(step) {
+      const beatMs = (60000.0 / Math.max(1, state.bpm)) * Math.max(0.01, state.scale);
+      switch (step.dur) {
+        case "1/16th": return 0.25 * beatMs;
+        case "e": return 0.5 * beatMs;
+        case "3/4": return 0.75 * beatMs;
+        case "q": return 1.0 * beatMs;
+        case "dq": return 1.5 * beatMs;
+        case "h": return 2.0 * beatMs;
+        case "ms": return Math.max(5, Number(step.ms) || 100);
+        default: return 1.0 * beatMs;
+      }
+    }
+
+    function stepToken(step) {
+      const p = (step.pitch || "R").replace(/#/g, "s").replace(/\s+/g, "");
+      if (step.dur === "ms") return `${p}:${Math.max(5, Math.round(Number(step.ms) || 100))}ms`;
+      if (step.dur === "1/16th") return `${p}:1/16`;
+      return `${p}:${step.dur}`;
+    }
+
+    function buildSeqString() {
+      if (!state.steps.length) return "SEQ=";
+      return "SEQ=" + state.steps.map(stepToken).join(",");
+    }
+
+    function buildCmdString() {
+      const bpmStr = Number.isInteger(state.bpm) ? state.bpm : state.bpm;
+      const scaleStr = Number(state.scale).toFixed(2).replace(/\.?0+$/, "") || "1";
+      return `PLAY_RESONANCE_SEQ AXIS=${state.axis} BPM=${bpmStr} SCALE=${scaleStr} ${buildSeqString()}`;
+    }
+
+    function parseStandardMidi(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      let pos = 0;
+      const readStr = (n) => {
+        let s = "";
+        for (let i = 0; i < n; i++) s += String.fromCharCode(bytes[pos++]);
+        return s;
+      };
+      const readU32 = () => {
+        const v = ((bytes[pos] << 24) >>> 0) + (bytes[pos + 1] << 16) + (bytes[pos + 2] << 8) + bytes[pos + 3];
+        pos += 4;
+        return v;
+      };
+      const readU16 = () => {
+        const v = (bytes[pos] << 8) + bytes[pos + 1];
+        pos += 2;
+        return v;
+      };
+      const readVarLen = () => {
+        let value = 0;
+        let b;
+        do {
+          b = bytes[pos++];
+          value = (value << 7) + (b & 0x7f);
+        } while (b & 0x80);
+        return value;
+      };
+
+      if (readStr(4) !== "MThd") throw new Error("Invalid MIDI header");
+      const hdrLen = readU32();
+      const format = readU16();
+      const numTracks = readU16();
+      const division = readU16();
+      pos += Math.max(0, hdrLen - 6);
+      const ppq = (division & 0x8000) ? 480 : (division || 480);
+
+      let detectedBpm = 120;
+      const tracks = [];
+
+      for (let t = 0; t < numTracks && pos < bytes.length; t++) {
+        if (readStr(4) !== "MTrk") break;
+        const trackLen = readU32();
+        const trackEnd = Math.min(bytes.length, pos + trackLen);
+        let tick = 0;
+        let runningStatus = 0;
+        let trackName = `Track ${t + 1}`;
+        const activeNotes = new Map();
+        const notes = [];
+
+        while (pos < trackEnd) {
+          tick += readVarLen();
+          let status = bytes[pos];
+          if (status < 0x80) {
+            status = runningStatus;
+          } else {
+            pos++;
+            if (status < 0xf0) runningStatus = status;
+          }
+
+          const type = status & 0xf0;
+          const ch = status & 0x0f;
+          if (status === 0xff) {
+            const metaType = bytes[pos++];
+            const len = readVarLen();
+            if (metaType === 0x03 && len > 0) {
+              let name = "";
+              for (let i = 0; i < len; i++) name += String.fromCharCode(bytes[pos + i]);
+              trackName = name.trim() || trackName;
+            } else if (metaType === 0x51 && len === 3) {
+              const mpqn = (bytes[pos] << 16) + (bytes[pos + 1] << 8) + bytes[pos + 2];
+              if (mpqn > 0) detectedBpm = Math.round(60000000 / mpqn);
+            }
+            pos += len;
+          } else if (status === 0xf0 || status === 0xf7) {
+            const len = readVarLen();
+            pos += len;
+          } else if (type === 0x90) {
+            const note = bytes[pos++];
+            const vel = bytes[pos++];
+            const key = `${ch}:${note}`;
+            if (vel > 0) {
+              activeNotes.set(key, { tick, vel });
+            } else if (activeNotes.has(key)) {
+              const info = activeNotes.get(key);
+              activeNotes.delete(key);
+              if (tick > info.tick) {
+                notes.push({ midi: note, vel: info.vel, channel: ch, track: t, startTick: info.tick, endTick: tick });
+              }
+            }
+          } else if (type === 0x80) {
+            const note = bytes[pos++];
+            pos++;
+            const key = `${ch}:${note}`;
+            if (activeNotes.has(key)) {
+              const info = activeNotes.get(key);
+              activeNotes.delete(key);
+              if (tick > info.tick) {
+                notes.push({ midi: note, vel: info.vel, channel: ch, track: t, startTick: info.tick, endTick: tick });
+              }
+            }
+          } else if (type === 0xa0 || type === 0xb0 || type === 0xe0) {
+            pos += 2;
+          } else if (type === 0xc0 || type === 0xd0) {
+            pos += 1;
+          }
+        }
+
+        pos = trackEnd;
+        tracks.push({ index: t, name: trackName, notes });
+      }
+
+      return { format, ppq, bpm: detectedBpm, tracks };
+    }
+
+    function gridBeatsFromQuant(q) {
+      if (q === "e") return 0.5;
+      if (q === "q") return 1.0;
+      return 0.25;
+    }
+
+    function midiToSteps(midiData, sourceMode, quantDur, foldLow, foldHigh) {
+      const gridBeats = gridBeatsFromQuant(quantDur);
+      const gridTicks = Math.max(1, Math.round(midiData.ppq * gridBeats));
+
+      let candidateNotes = [];
+      if (sourceMode === "smart" || sourceMode === "top") {
+        for (const tr of midiData.tracks) {
+          for (const n of tr.notes) {
+            if (n.channel === 9) continue;
+            candidateNotes.push(n);
+          }
+        }
+        if (!candidateNotes.length) {
+          for (const tr of midiData.tracks) {
+            for (const n of tr.notes) candidateNotes.push(n);
+          }
+        }
+      } else {
+        const trIdx = Number(sourceMode);
+        const tr = midiData.tracks[trIdx];
+        if (tr) candidateNotes = tr.notes.slice();
+      }
+
+      if (!candidateNotes.length) return [];
+
+      let maxEndTick = 0;
+      for (const n of candidateNotes) {
+        if (n.endTick > maxEndTick) maxEndTick = n.endTick;
+      }
+      const totalSlots = Math.max(1, Math.min(320, Math.ceil(maxEndTick / gridTicks)));
+
+      const slotMidis = [];
+      let prevChosenMidi = null;
+      let prevTrack = null;
+
+      for (let s = 0; s < totalSlots; s++) {
+        const sStart = s * gridTicks;
+        const sEnd = (s + 1) * gridTicks;
+        const active = [];
+        for (const n of candidateNotes) {
+          if (n.startTick < sEnd && n.endTick > sStart) {
+            active.push(n);
+          }
+        }
+
+        if (!active.length) {
+          slotMidis.push(null);
+          continue;
+        }
+
+        let chosenNote = active[0];
+        if (sourceMode === "smart") {
+          let bestScore = -Infinity;
+          for (const n of active) {
+            const isNewOnset = n.startTick >= sStart && n.startTick < sEnd;
+            let score = n.midi * 1.2 + (n.vel || 80) * 0.05;
+            if (isNewOnset) score += 10.0;
+            if (prevTrack !== null && n.track === prevTrack) score += 6.0;
+            if (prevChosenMidi !== null) {
+              const leap = Math.abs(n.midi - prevChosenMidi);
+              if (leap <= 7) score += (7 - leap) * 1.2;
+              else if (leap > 14) score -= (leap - 14) * 1.5;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              chosenNote = n;
+            }
+          }
+        } else {
+          for (const n of active) {
+            if (n.midi > chosenNote.midi) chosenNote = n;
+          }
+        }
+
+        prevChosenMidi = chosenNote.midi;
+        prevTrack = chosenNote.track;
+        slotMidis.push(midiToPitchInRange(chosenNote.midi, foldLow, foldHigh));
+      }
+
+      const compressed = [];
+      for (const p of slotMidis) {
+        const pitchStr = p || "R";
+        const prev = compressed[compressed.length - 1];
+        if (prev && prev.pitch === pitchStr && prev.count < 8) {
+          prev.count += 1;
+        } else {
+          compressed.push({ pitch: pitchStr, count: 1 });
+        }
+      }
+
+      const beatsToDur = (beats) => {
+        if (Math.abs(beats - 2.0) < 0.05) return "h";
+        if (Math.abs(beats - 1.5) < 0.05) return "dq";
+        if (Math.abs(beats - 1.0) < 0.05) return "q";
+        if (Math.abs(beats - 0.75) < 0.05) return "3/4";
+        if (Math.abs(beats - 0.5) < 0.05) return "e";
+        if (Math.abs(beats - 0.25) < 0.05) return "1/16th";
+        return "ms";
+      };
+
+      const beatMs = 60000.0 / Math.max(20, midiData.bpm || 120);
+      return compressed.map(item => {
+        const totalBeats = item.count * gridBeats;
+        const dur = beatsToDur(totalBeats);
+        const ms = Math.max(20, Math.round(totalBeats * beatMs));
+        return { pitch: item.pitch, dur, ms };
+      });
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      if (!voiceOsc || !voiceGain) {
+        voiceGain = audioCtx.createGain();
+        voiceGain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+        voiceGain.connect(audioCtx.destination);
+
+        voiceOsc = audioCtx.createOscillator();
+        voiceOsc.type = state.waveform;
+        voiceOsc.frequency.setValueAtTime(110.0, audioCtx.currentTime);
+        voiceOsc.connect(voiceGain);
+        voiceOsc.start();
+      } else {
+        voiceOsc.type = state.waveform;
+      }
+      return audioCtx;
+    }
+
+    function silenceVoice() {
+      if (!audioCtx || !voiceGain) return;
+      const now = audioCtx.currentTime;
+      voiceGain.gain.cancelScheduledValues(now);
+      voiceGain.gain.setTargetAtTime(0.0, now, 0.005);
+    }
+
+    function triggerStepAudio(pitch, durMs, isFirstOrNonLegato, isSameAsPrev) {
+      const ctx = ensureAudio();
+      const freq = pitchToFreq(pitch);
+      const now = ctx.currentTime;
+      const durSec = Math.max(0.015, durMs / 1000.0);
+
+      if (!freq) {
+        voiceGain.gain.cancelScheduledValues(now);
+        voiceGain.gain.setTargetAtTime(0.0, now, 0.005);
+        return;
+      }
+
+      voiceOsc.type = state.waveform;
+
+      if (state.legato && !isFirstOrNonLegato && isSameAsPrev) {
+        const dip = Math.min(0.022, durSec * 0.25);
+        voiceGain.gain.cancelScheduledValues(now);
+        voiceGain.gain.setValueAtTime(0.025, now);
+        voiceGain.gain.linearRampToValueAtTime(0.14, now + dip);
+        return;
+      }
+
+      if (state.legato && !isFirstOrNonLegato) {
+        voiceOsc.frequency.cancelScheduledValues(now);
+        voiceOsc.frequency.setTargetAtTime(freq, now, 0.004);
+        voiceGain.gain.cancelScheduledValues(now);
+        voiceGain.gain.setValueAtTime(0.14, now);
+        return;
+      }
+
+      const fadeIn = Math.min(0.006, durSec * 0.2);
+      const fadeOut = Math.min(0.014, durSec * 0.25);
+      const releaseStart = Math.max(now + fadeIn, now + durSec - fadeOut);
+
+      voiceOsc.frequency.cancelScheduledValues(now);
+      voiceOsc.frequency.setValueAtTime(freq, now);
+
+      voiceGain.gain.cancelScheduledValues(now);
+      voiceGain.gain.setValueAtTime(0.0001, now);
+      voiceGain.gain.linearRampToValueAtTime(0.14, now + fadeIn);
+      voiceGain.gain.setValueAtTime(0.14, releaseStart);
+      if (!state.legato) {
+        voiceGain.gain.linearRampToValueAtTime(0.0001, now + durSec);
+      }
+    }
+
+    function stopPlayback(shouldRender = true) {
+      playbackToken += 1;
+      if (playTimer) {
+        clearTimeout(playTimer);
+        playTimer = null;
+      }
+      state.isPlaying = false;
+      state.playingIndex = null;
+      silenceVoice();
+      if (shouldRender) render({ skipScroll: true });
+    }
+
+    function playFromIndex(startIdx) {
+      stopPlayback(false);
+      if (!state.steps.length) {
+        render({ skipScroll: true });
+        return;
+      }
+      ensureAudio();
+
+      const myToken = ++playbackToken;
+      state.isPlaying = true;
+      let idx = Math.max(0, Math.min(state.steps.length - 1, startIdx));
+      let firstStep = true;
+      let prevPitch = null;
+
+      const runStep = () => {
+        if (myToken !== playbackToken || !state.isPlaying) return;
+        if (idx >= state.steps.length) {
+          stopPlayback(true);
+          return;
+        }
+        state.selectedIndex = idx;
+        state.playingIndex = idx;
+        const cur = state.steps[idx];
+        const ms = stepDurationMs(cur);
+        const sameAsPrev = !firstStep && prevPitch !== null && prevPitch !== "R" && cur.pitch === prevPitch;
+
+        triggerStepAudio(cur.pitch, ms, firstStep, sameAsPrev);
+        render();
+
+        firstStep = false;
+        prevPitch = cur.pitch;
+        idx += 1;
+        playTimer = setTimeout(runStep, ms);
+      };
+
+      runStep();
+    }
+
+    function previewSingleNote(pitch) {
+      if (state.isPlaying) return;
+      const ctx = ensureAudio();
+      const freq = pitchToFreq(pitch);
+      const now = ctx.currentTime;
+      if (!freq) {
+        silenceVoice();
+        return;
+      }
+      voiceOsc.type = state.waveform;
+      voiceOsc.frequency.cancelScheduledValues(now);
+      voiceOsc.frequency.setValueAtTime(freq, now);
+      voiceGain.gain.cancelScheduledValues(now);
+      voiceGain.gain.setValueAtTime(0.0001, now);
+      voiceGain.gain.linearRampToValueAtTime(0.14, now + 0.006);
+      voiceGain.gain.setTargetAtTime(0.0, now + 0.14, 0.015);
+    }
+
+    function transposeAllDirect(deltaSemitones) {
+      state.steps = state.steps.map(s => {
+        if (!s.pitch || s.pitch === "R") return { ...s };
+        const midi = pitchToMidi(s.pitch);
+        if (midi == null) return { ...s };
+        return { ...s, pitch: midiToPitch(midi + deltaSemitones) };
+      });
+      render({ skipScroll: true });
+    }
+
+    let popoverOpen = false;
+    let popoverStepIndex = null;
+
+    function positionPopover() {
+      const pop = document.getElementById("stepPopover");
+      const timeline = document.getElementById("timeline");
+      const wrap = document.getElementById("timelineWrap");
+      const targetEl = (popoverStepIndex !== null) ? timeline.children[popoverStepIndex] : null;
+
+      if (!popoverOpen || !targetEl || !targetEl.isConnected) {
+        pop.classList.remove("open");
+        return;
+      }
+
+      const wrapRect = wrap.getBoundingClientRect();
+      const rect = targetEl.getBoundingClientRect();
+
+      if (rect.right < wrapRect.left || rect.left > wrapRect.right) {
+        pop.style.visibility = "hidden";
+        return;
+      }
+
+      pop.classList.add("open");
+      pop.style.visibility = "visible";
+      const popRect = pop.getBoundingClientRect();
+      const pad = 8;
+
+      let left = rect.left + rect.width / 2 - popRect.width / 2;
+      left = Math.max(pad, Math.min(window.innerWidth - popRect.width - pad, left));
+
+      let top = rect.bottom - 6;
+      if (top + popRect.height > window.innerHeight - pad) {
+        top = rect.top - popRect.height + 6;
+      }
+      top = Math.max(pad, Math.min(window.innerHeight - popRect.height - pad, top));
+
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    }
+
+    function openPopoverForStep(idx) {
+      if (!state.steps[idx]) return;
+      state.selectedIndex = idx;
+      popoverStepIndex = idx;
+      popoverOpen = true;
+      render({ skipScroll: true });
+      positionPopover();
+      document.getElementById("popPitchSelect").focus({ preventScroll: true });
+    }
+
+    function closePopover() {
+      popoverOpen = false;
+      popoverStepIndex = null;
+      const pop = document.getElementById("stepPopover");
+      pop.classList.remove("open");
+      pop.style.visibility = "";
+    }
+
+    function populatePitchOptions() {
+      const selects = [
+        document.getElementById("pitchSelect"),
+        document.getElementById("popPitchSelect")
+      ];
+      for (const sel of selects) {
+        sel.innerHTML = "";
+        for (const p of ALL_PITCHES) {
+          const opt = document.createElement("option");
+          opt.value = p;
+          const hz = pitchToFreq(p);
+          opt.textContent = hz ? `${p} (${hz.toFixed(1)} Hz)` : "R (Rest)";
+          sel.appendChild(opt);
+        }
+      }
+
+      const foldLowSel = document.getElementById("midiFoldLowSelect");
+      const foldHighSel = document.getElementById("midiFoldHighSelect");
+      foldLowSel.innerHTML = "";
+      foldHighSel.innerHTML = "";
+      for (const p of NOTE_ONLY_PITCHES) {
+        const o1 = document.createElement("option");
+        o1.value = p;
+        o1.textContent = p;
+        foldLowSel.appendChild(o1);
+
+        const o2 = document.createElement("option");
+        o2.value = p;
+        o2.textContent = p;
+        foldHighSel.appendChild(o2);
+      }
+      foldLowSel.value = state.foldLow;
+      foldHighSel.value = state.foldHigh;
+    }
+
+    function updatePresetHighlight() {
+      document.getElementById("presetPassacagliaBtn").classList.toggle("active-preset", state.activePreset === "passacaglia");
+      document.getElementById("presetLaundryBtn").classList.toggle("active-preset", state.activePreset === "laundry");
+      document.getElementById("presetTreasureBtn").classList.toggle("active-preset", state.activePreset === "treasure");
+      document.getElementById("presetArpBtn").classList.toggle("active-preset", state.activePreset === "arp");
+    }
+
+    function render(opts = {}) {
+      const timeline = document.getElementById("timeline");
+      timeline.innerHTML = "";
+
+      if (!state.steps.length) {
+        const emptyMsg = document.createElement("div");
+        emptyMsg.style.color = "var(--muted)";
+        emptyMsg.style.padding = "0 12px";
+        emptyMsg.textContent = "Timeline cleared — click + Add Step, choose a preset, or import MIDI.";
+        timeline.appendChild(emptyMsg);
+      } else {
+        state.steps.forEach((step, idx) => {
+          const div = document.createElement("div");
+          const ms = stepDurationMs(step);
+          const widthPx = Math.max(54, Math.min(168, Math.round(ms * 0.2)));
+          div.style.width = `${widthPx}px`;
+          div.style.flexShrink = "0";
+          div.className = "step" +
+            (step.pitch === "R" ? " is-rest" : "") +
+            (idx === state.selectedIndex ? " selected" : "") +
+            (idx === state.playingIndex ? " playing" : "");
+
+          div.innerHTML = `
+            <div class="step-top"><span>#${idx + 1}</span><span>${Math.round(ms)}ms</span></div>
+            <div class="step-pitch">${step.pitch}</div>
+            <div class="step-dur">${step.dur === "ms" ? step.ms + "ms" : (step.dur === "1/16th" ? "1/16th" : step.dur)}</div>
+          `;
+          div.addEventListener("click", (e) => {
+            e.stopPropagation();
+            state.selectedIndex = idx;
+            previewSingleNote(step.pitch);
+            openPopoverForStep(idx);
+          });
+          timeline.appendChild(div);
+        });
+
+        if (state.isPlaying && !opts.skipScroll && state.playingIndex !== null) {
+          const activeEl = timeline.children[state.playingIndex];
+          if (activeEl) {
+            activeEl.scrollIntoView({
+              behavior: "smooth",
+              block: "nearest",
+              inline: "center"
+            });
+          }
+        }
+      }
+
+      const curStep = state.steps[state.selectedIndex];
+      if (curStep) {
+        document.getElementById("pitchSelect").value = curStep.pitch;
+        document.getElementById("durSelect").value = curStep.dur;
+        document.getElementById("msGroup").style.display = curStep.dur === "ms" ? "inline-flex" : "none";
+        document.getElementById("msInput").value = curStep.ms || 100;
+
+        document.getElementById("popTitle").textContent = `Step #${state.selectedIndex + 1}`;
+        document.getElementById("popPitchSelect").value = curStep.pitch;
+        document.getElementById("popDurSelect").value = curStep.dur;
+        document.getElementById("popMsRow").style.display = curStep.dur === "ms" ? "flex" : "none";
+        document.getElementById("popMsInput").value = curStep.ms || 100;
+      } else {
+        closePopover();
+      }
+      if (popoverOpen) {
+        popoverStepIndex = state.selectedIndex;
+        requestAnimationFrame(positionPopover);
+      }
+
+      document.getElementById("bpmInput").value = String(state.bpm);
+      document.getElementById("scaleInput").value = String(state.scale);
+      document.getElementById("axisSelect").value = state.axis;
+      document.getElementById("waveSelect").value = state.waveform;
+      const legatoBtn = document.getElementById("legatoBtn");
+      legatoBtn.textContent = `Legato: ${state.legato ? "ON" : "OFF"}`;
+      legatoBtn.classList.toggle("is-off", !state.legato);
+
+      updatePresetHighlight();
+
+      document.getElementById("statusText").textContent = state.steps.length
+        ? `Step ${state.selectedIndex + 1} / ${state.steps.length}`
+        : "0 steps";
+      document.getElementById("seqExport").textContent = buildSeqString();
+      document.getElementById("cmdExport").textContent = buildCmdString();
+    }
+
+    populatePitchOptions();
+
+    document.getElementById("playStartBtn").addEventListener("click", () => playFromIndex(0));
+    document.getElementById("playBtn").addEventListener("click", () => playFromIndex(state.selectedIndex));
+    document.getElementById("stopBtn").addEventListener("click", () => stopPlayback(true));
+
+    document.getElementById("bpmInput").addEventListener("change", (e) => {
+      state.bpm = Math.max(20, Math.min(400, Number(e.target.value) || 100));
+      render({ skipScroll: true });
+    });
+    document.getElementById("scaleInput").addEventListener("change", (e) => {
+      state.scale = Math.max(0.1, Math.min(10, Number(e.target.value) || 1.0));
+      render({ skipScroll: true });
+    });
+    document.getElementById("axisSelect").addEventListener("change", (e) => {
+      state.axis = e.target.value;
+      render({ skipScroll: true });
+    });
+    document.getElementById("waveSelect").addEventListener("change", (e) => {
+      state.waveform = e.target.value;
+      if (voiceOsc) voiceOsc.type = state.waveform;
+    });
+    document.getElementById("legatoBtn").addEventListener("click", () => {
+      state.legato = !state.legato;
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("capoDownBtn").addEventListener("click", () => transposeAllDirect(-1));
+    document.getElementById("capoUpBtn").addEventListener("click", () => transposeAllDirect(1));
+
+    function applyPitchChange(newPitch) {
+      const step = state.steps[state.selectedIndex];
+      if (!step) return;
+      step.pitch = newPitch;
+      previewSingleNote(step.pitch);
+      render({ skipScroll: true });
+    }
+
+    function applyDurChange(newDur) {
+      const step = state.steps[state.selectedIndex];
+      if (!step) return;
+      step.dur = newDur;
+      document.getElementById("msGroup").style.display = step.dur === "ms" ? "inline-flex" : "none";
+      document.getElementById("popMsRow").style.display = step.dur === "ms" ? "flex" : "none";
+      render({ skipScroll: true });
+    }
+
+    function applyMsChange(newMs) {
+      const step = state.steps[state.selectedIndex];
+      if (!step) return;
+      step.ms = Math.max(5, Number(newMs) || 100);
+      render({ skipScroll: true });
+    }
+
+    document.getElementById("pitchSelect").addEventListener("change", (e) => applyPitchChange(e.target.value));
+    document.getElementById("durSelect").addEventListener("change", (e) => applyDurChange(e.target.value));
+    document.getElementById("msInput").addEventListener("change", (e) => applyMsChange(e.target.value));
+
+    document.getElementById("popPitchSelect").addEventListener("change", (e) => applyPitchChange(e.target.value));
+    document.getElementById("popDurSelect").addEventListener("change", (e) => applyDurChange(e.target.value));
+    document.getElementById("popMsInput").addEventListener("change", (e) => applyMsChange(e.target.value));
+    document.getElementById("popCloseBtn").addEventListener("click", closePopover);
+
+    document.addEventListener("click", (e) => {
+      if (!popoverOpen) return;
+      const pop = document.getElementById("stepPopover");
+      if (!pop.contains(e.target)) {
+        closePopover();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && popoverOpen) {
+        closePopover();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (popoverOpen) positionPopover();
+    });
+    document.getElementById("timelineWrap").addEventListener("scroll", () => {
+      if (popoverOpen) positionPopover();
+    }, { passive: true });
+    window.addEventListener("scroll", () => {
+      if (popoverOpen) positionPopover();
+    }, { passive: true, capture: true });
+
+    document.getElementById("addStepBtn").addEventListener("click", () => {
+      const fallback = {
+        pitch: document.getElementById("pitchSelect").value || "C3",
+        dur: document.getElementById("durSelect").value || "q",
+        ms: Math.max(5, Number(document.getElementById("msInput").value) || 250)
+      };
+      if (!state.steps.length) {
+        state.steps.push(fallback);
+        state.selectedIndex = 0;
+        render({ skipScroll: true });
+        return;
+      }
+      const base = state.steps[state.selectedIndex] || fallback;
+      const insertAt = Math.min(state.steps.length, state.selectedIndex + 1);
+      state.steps.splice(insertAt, 0, { ...base });
+      state.selectedIndex = insertAt;
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("removeStepBtn").addEventListener("click", () => {
+      if (!state.steps.length) return;
+      state.steps.splice(state.selectedIndex, 1);
+      state.selectedIndex = Math.max(0, Math.min(state.selectedIndex, state.steps.length - 1));
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      stopPlayback(false);
+      state.steps = [];
+      state.activePreset = null;
+      state.selectedIndex = 0;
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("presetPassacagliaBtn").addEventListener("click", () => {
+      stopPlayback(false);
+      state.steps = PRESET_PASSACAGLIA.map(s => ({ ...s }));
+      state.activePreset = "passacaglia";
+      state.bpm = 100;
+      state.selectedIndex = 0;
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("presetLaundryBtn").addEventListener("click", () => {
+      stopPlayback(false);
+      state.steps = PRESET_LAUNDRYS_DONE.map(s => ({ ...s }));
+      state.activePreset = "laundry";
+      state.bpm = 120;
+      state.selectedIndex = 0;
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("presetTreasureBtn").addEventListener("click", () => {
+      stopPlayback(false);
+      state.steps = PRESET_PRECIOUS_TREASURE.map(s => ({ ...s }));
+      state.activePreset = "treasure";
+      state.bpm = 120;
+      state.selectedIndex = 0;
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("presetArpBtn").addEventListener("click", () => {
+      stopPlayback(false);
+      state.steps = PRESET_GM_ARPEGGIO.map(s => ({ ...s }));
+      state.activePreset = "arp";
+      state.bpm = 120;
+      state.selectedIndex = 0;
+      render({ skipScroll: true });
+    });
+
+    document.getElementById("saveJsonBtn").addEventListener("click", () => {
+      const payload = {
+        version: 1,
+        bpm: state.bpm,
+        scale: state.scale,
+        axis: state.axis,
+        waveform: state.waveform,
+        legato: state.legato,
+        foldLow: state.foldLow,
+        foldHigh: state.foldHigh,
+        steps: state.steps
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "resonance_sequence.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("loadJsonBtn").addEventListener("click", () => {
+      document.getElementById("jsonFileInput").click();
+    });
+
+    document.getElementById("jsonFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!Array.isArray(data.steps)) throw new Error("Missing steps array");
+        stopPlayback(false);
+        state.steps = data.steps.map(s => ({
+          pitch: ALL_PITCHES.includes(s.pitch) ? s.pitch : "C3",
+          dur: s.dur || "q",
+          ms: Math.max(5, Number(s.ms) || 250)
+        }));
+        state.activePreset = null;
+        if (typeof data.bpm === "number") state.bpm = Math.max(20, Math.min(400, data.bpm));
+        if (typeof data.scale === "number") state.scale = Math.max(0.1, Math.min(10, data.scale));
+        if (["X", "Y", "XY"].includes(data.axis)) state.axis = data.axis;
+        if (["square", "triangle", "sine"].includes(data.waveform)) state.waveform = data.waveform;
+        if (typeof data.legato === "boolean") state.legato = data.legato;
+        if (NOTE_ONLY_PITCHES.includes(data.foldLow)) {
+          state.foldLow = data.foldLow;
+          document.getElementById("midiFoldLowSelect").value = state.foldLow;
+        }
+        if (NOTE_ONLY_PITCHES.includes(data.foldHigh)) {
+          state.foldHigh = data.foldHigh;
+          document.getElementById("midiFoldHighSelect").value = state.foldHigh;
+        }
+        state.selectedIndex = 0;
+        render({ skipScroll: true });
+      } catch (err) {
+        document.getElementById("statusText").textContent = `JSON error: ${err.message}`;
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    document.getElementById("midiFoldLowSelect").addEventListener("change", (e) => {
+      state.foldLow = e.target.value;
+    });
+    document.getElementById("midiFoldHighSelect").addEventListener("change", (e) => {
+      state.foldHigh = e.target.value;
+    });
+
+    document.getElementById("midiFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        parsedMidi = parseStandardMidi(buf);
+        const trackSel = document.getElementById("midiTrackSelect");
+        trackSel.innerHTML =
+          '<option value="smart">Auto Melody (Smart Lead)</option>' +
+          '<option value="top">Auto Melody (Highest Note)</option>';
+        parsedMidi.tracks.forEach((tr) => {
+          if (!tr.notes.length) return;
+          const opt = document.createElement("option");
+          opt.value = String(tr.index);
+          opt.textContent = `Track ${tr.index + 1}: ${tr.name} (${tr.notes.length} notes)`;
+          trackSel.appendChild(opt);
+        });
+        trackSel.disabled = false;
+        document.getElementById("applyMidiBtn").disabled = false;
+        document.getElementById("midiInfoText").textContent =
+          `${file.name} (${parsedMidi.bpm} BPM, ${parsedMidi.tracks.length} tracks)`;
+      } catch (err) {
+        parsedMidi = null;
+        document.getElementById("midiTrackSelect").disabled = true;
+        document.getElementById("applyMidiBtn").disabled = true;
+        document.getElementById("midiInfoText").textContent = `MIDI error: ${err.message}`;
+      }
+    });
+
+    document.getElementById("applyMidiBtn").addEventListener("click", () => {
+      if (!parsedMidi) return;
+      stopPlayback(false);
+      const sourceMode = document.getElementById("midiTrackSelect").value;
+      const quantDur = document.getElementById("midiQuantSelect").value;
+      const imported = midiToSteps(parsedMidi, sourceMode, quantDur, state.foldLow, state.foldHigh);
+      if (!imported.length) {
+        document.getElementById("midiInfoText").textContent = "No notes found in selected source";
+        return;
+      }
+      state.bpm = Math.max(20, Math.min(400, parsedMidi.bpm || state.bpm));
+      state.steps = imported;
+      state.activePreset = null;
+      state.selectedIndex = 0;
+      render({ skipScroll: true });
+      const modeLabel = sourceMode === "smart"
+        ? "Smart Lead"
+        : (sourceMode === "top" ? "Highest Note" : "Selected Track");
+      document.getElementById("midiInfoText").textContent =
+        `Imported ${imported.length} steps (${modeLabel}, ${state.foldLow}–${state.foldHigh})`;
+    });
+
+    document.getElementById("copySeqBtn").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(buildSeqString()); } catch (_) {}
+    });
+    document.getElementById("copyCmdBtn").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(buildCmdString()); } catch (_) {}
+    });
+
+    render({ skipScroll: true });
+  </script>
+</body>
+</html>
