@@ -99,7 +99,28 @@ class ResonancePlayer:
         self.printer = config.get_printer()
         self.name = config.get_name()
         self.accel_per_hz = config.getfloat(
-            "accel_per_hz", 75.0, above=0.0
+            "accel_per_hz", 35.0, above=0.0
+        )
+        self.high_accel_per_hz = config.getfloat(
+            "high_accel_per_hz", self.accel_per_hz, above=0.0
+        )
+        self.y_accel_per_hz = config.getfloat(
+            "y_accel_per_hz", self.accel_per_hz, above=0.0
+        )
+        self.y_high_accel_per_hz = config.getfloat(
+            "y_high_accel_per_hz", self.y_accel_per_hz, above=0.0
+        )
+        self.y_step_freq = config.getfloat(
+            "y_step_freq", 260.0, above=0.0
+        )
+        self.y_step_accel_per_hz = config.getfloat(
+            "y_step_accel_per_hz", max(self.y_accel_per_hz, 40.0), above=0.0
+        )
+        self.accel_low_freq = config.getfloat(
+            "accel_low_freq", 250.0, above=0.0
+        )
+        self.accel_high_freq = config.getfloat(
+            "accel_high_freq", 560.0, above=self.accel_low_freq
         )
         self.freq_scale = config.getfloat(
             "freq_scale", 1.0, above=0.0
@@ -136,6 +157,87 @@ class ResonancePlayer:
     def _default_scale_for_axes(self, axes):
         return self.freq_scale_xy if len(axes) > 1 else self.freq_scale
 
+    def _default_accel_pair_for_axes(self, axes):
+        if axes == (1,):
+            return self.y_accel_per_hz, self.y_high_accel_per_hz
+        return self.accel_per_hz, self.high_accel_per_hz
+
+    def _resolve_command_accel_params(self, gcmd, axes):
+        base_override = None
+        high_override = None
+
+        if gcmd.get("ACCEL_PER_HZ", None) is not None:
+            base_override = gcmd.get_float("ACCEL_PER_HZ", above=0.0)
+        if gcmd.get("HIGH_ACCEL_PER_HZ", None) is not None:
+            high_override = gcmd.get_float("HIGH_ACCEL_PER_HZ", above=0.0)
+
+        y_low = self.y_accel_per_hz
+        y_high = self.y_high_accel_per_hz
+        y_step_freq = self.y_step_freq
+        y_step_aph = self.y_step_accel_per_hz
+        if axes == (1,):
+            if gcmd.get("Y_ACCEL_PER_HZ", None) is not None:
+                y_low = gcmd.get_float("Y_ACCEL_PER_HZ", above=0.0)
+            if gcmd.get("Y_HIGH_ACCEL_PER_HZ", None) is not None:
+                y_high = gcmd.get_float("Y_HIGH_ACCEL_PER_HZ", above=0.0)
+            if gcmd.get("Y_STEP_FREQ", None) is not None:
+                y_step_freq = gcmd.get_float("Y_STEP_FREQ", above=0.0)
+            if gcmd.get("Y_STEP_ACCEL_PER_HZ", None) is not None:
+                y_step_aph = gcmd.get_float("Y_STEP_ACCEL_PER_HZ", above=0.0)
+
+        return (
+            base_override,
+            high_override,
+            y_low,
+            y_high,
+            y_step_freq,
+            y_step_aph,
+        )
+
+    def _effective_accel_per_hz(
+        self,
+        eff_freq,
+        axes=(0,),
+        base_override=None,
+        high_override=None,
+        y_low=None,
+        y_high=None,
+        y_step_freq=None,
+        y_step_accel_per_hz=None,
+    ):
+        default_low, default_high = self._default_accel_pair_for_axes(axes)
+        if axes == (1,) and base_override is None and high_override is None:
+            low_val = self.y_accel_per_hz if y_low is None else float(y_low)
+            step_f = (
+                self.y_step_freq if y_step_freq is None else float(y_step_freq)
+            )
+            step_aph = (
+                self.y_step_accel_per_hz
+                if y_step_accel_per_hz is None
+                else float(y_step_accel_per_hz)
+            )
+            return step_aph if eff_freq >= step_f else low_val
+
+        if axes == (1,):
+            default_low = self.y_accel_per_hz if y_low is None else float(y_low)
+            default_high = (
+                self.y_high_accel_per_hz if y_high is None else float(y_high)
+            )
+
+        low_aph = default_low if base_override is None else float(base_override)
+        high_aph = (
+            default_high if high_override is None else float(high_override)
+        )
+
+        if eff_freq <= self.accel_low_freq or high_aph == low_aph:
+            return low_aph
+        if eff_freq >= self.accel_high_freq:
+            return high_aph
+        ratio = (eff_freq - self.accel_low_freq) / (
+            self.accel_high_freq - self.accel_low_freq
+        )
+        return low_aph + (high_aph - low_aph) * (ratio * ratio)
+
     def _set_accel(self, toolhead, accel):
         accel_val = max(1.0, float(accel))
         self.gcode.run_script_from_command("M204 S%.1f" % accel_val)
@@ -164,7 +266,21 @@ class ResonancePlayer:
         return events
 
     def _emit_tone_segment(
-        self, toolhead, axes, pos, seconds, freq, sign, set_accel=True, freq_scale=None
+        self,
+        toolhead,
+        axes,
+        pos,
+        seconds,
+        freq,
+        sign,
+        set_accel=True,
+        freq_scale=None,
+        accel_per_hz=None,
+        high_accel_per_hz=None,
+        y_low=None,
+        y_high=None,
+        y_step_freq=None,
+        y_step_accel_per_hz=None,
     ):
         scale_val = (
             self._default_scale_for_axes(axes)
@@ -179,7 +295,17 @@ class ResonancePlayer:
             return sign
 
         t_seg = 0.25 / eff_freq
-        accel = self.accel_per_hz * eff_freq
+        eff_aph = self._effective_accel_per_hz(
+            eff_freq,
+            axes=axes,
+            base_override=accel_per_hz,
+            high_override=high_accel_per_hz,
+            y_low=y_low,
+            y_high=y_high,
+            y_step_freq=y_step_freq,
+            y_step_accel_per_hz=y_step_accel_per_hz,
+        )
+        accel = eff_aph * eff_freq
         if set_accel:
             self._set_accel(toolhead, accel)
 
@@ -219,6 +345,14 @@ class ResonancePlayer:
         freq_scale = gcmd.get_float(
             "FREQ_SCALE", self._default_scale_for_axes(axes), above=0.0
         )
+        (
+            accel_override,
+            high_override,
+            y_low,
+            y_high,
+            y_step_freq,
+            y_step_accel_per_hz,
+        ) = self._resolve_command_accel_params(gcmd, axes)
         legato = bool(gcmd.get_int("LEGATO", 1 if self.default_legato else 0))
 
         raw_note = gcmd.get("NOTE", None)
@@ -252,6 +386,12 @@ class ResonancePlayer:
                     1.0,
                     set_accel=True,
                     freq_scale=freq_scale,
+                    accel_per_hz=accel_override,
+                    high_accel_per_hz=high_override,
+                    y_low=y_low,
+                    y_high=y_high,
+                    y_step_freq=y_step_freq,
+                    y_step_accel_per_hz=y_step_accel_per_hz,
                 )
             if not legato and self.staccato_gap_sec > 0.0:
                 toolhead.dwell(self.staccato_gap_sec)
@@ -271,6 +411,14 @@ class ResonancePlayer:
         freq_scale = gcmd.get_float(
             "FREQ_SCALE", self._default_scale_for_axes(axes), above=0.0
         )
+        (
+            accel_override,
+            high_override,
+            y_low,
+            y_high,
+            y_step_freq,
+            y_step_accel_per_hz,
+        ) = self._resolve_command_accel_params(gcmd, axes)
         legato = bool(gcmd.get_int("LEGATO", 1 if self.default_legato else 0))
         legato_gap_sec = (
             gcmd.get_float(
@@ -315,6 +463,12 @@ class ResonancePlayer:
                         sign,
                         set_accel=True,
                         freq_scale=freq_scale,
+                        accel_per_hz=accel_override,
+                        high_accel_per_hz=high_override,
+                        y_low=y_low,
+                        y_high=y_high,
+                        y_step_freq=y_step_freq,
+                        y_step_accel_per_hz=y_step_accel_per_hz,
                     )
                     if legato_gap_sec > 0.0:
                         toolhead.dwell(legato_gap_sec)
@@ -328,6 +482,12 @@ class ResonancePlayer:
                         sign,
                         set_accel=True,
                         freq_scale=freq_scale,
+                        accel_per_hz=accel_override,
+                        high_accel_per_hz=high_override,
+                        y_low=y_low,
+                        y_high=y_high,
+                        y_step_freq=y_step_freq,
+                        y_step_accel_per_hz=y_step_accel_per_hz,
                     )
                     if self.staccato_gap_sec > 0.0:
                         toolhead.dwell(self.staccato_gap_sec)
@@ -340,3 +500,4 @@ class ResonancePlayer:
 
 def load_config(config):
     return ResonancePlayer(config)
+    
